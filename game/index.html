@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="dark light" />
+<link rel="icon" href="data:," />
+<title>足球游戏 · 11人技能对战</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#131c2e; --panel2:#1a2740; --line:#2a3a58;
+    --txt:#eef3ff; --muted:#9db0d0; --accent:#22c55e; --accent2:#38bdf8;
+    --blue:#2563eb; --red:#dc2626; --gold:#f59e0b; --danger:#ef4444;
+    --btn:#1e2c47;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#e8eef7; --panel:#ffffff; --panel2:#f1f5fb; --line:#d3dcee; --txt:#16233c; --muted:#5b6f92; --btn:#eef2fa; }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overscroll-behavior:none;}
+  button{min-height:40px;font-family:inherit;cursor:pointer;}
+  .wrap{max-width:1060px;margin:0 auto;padding:10px 10px 18px;}
+  /* Scoreboard */
+  .board{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;}
+  .team{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;white-space:nowrap;}
+  .dot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:inset 0 -3px 5px rgba(0,0,0,.35);}
+  .dot.b{background:#3b82f6;} .dot.r{background:#ef4444;}
+  .score{font-size:26px;font-weight:900;letter-spacing:1px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:2px 14px;min-width:86px;text-align:center;font-variant-numeric:tabular-nums;}
+  .clock{margin-left:auto;text-align:right;}
+  .clock .t{font-size:20px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1;}
+  .clock .h{font-size:11px;color:var(--muted);margin-top:2px;}
+  .iconbtn{flex:none;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--btn);color:var(--txt);font-size:18px;display:flex;align-items:center;justify-content:center;}
+  /* Stage */
+  .stage{position:relative;margin-top:10px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#14532d;box-shadow:0 10px 30px rgba(0,0,0,.35);}
+  canvas{display:block;width:100%;height:auto;touch-action:none;}
+  .banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(4,10,20,.55);text-align:center;padding:16px;z-index:5;}
+  .banner.show{display:flex;}
+  .banner .big{font-size:52px;font-weight:900;letter-spacing:2px;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);}
+  .banner .sub{color:#dbeafe;font-size:15px;margin-top:6px;}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,10,18,.82);z-index:60;padding:14px;}
+  .overlay.hide{display:none;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;}
+  .card h1{margin:0 0 4px;font-size:24px;}
+  .card p{margin:6px 0;color:var(--muted);font-size:13.5px;line-height:1.65;}
+  .card b{color:var(--txt);}
+  .diffrow{display:flex;gap:8px;margin:12px 0;}
+  .diff{flex:1;border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:10px;padding:10px 4px;font-weight:800;font-size:14px;}
+  .diff.on{border-color:var(--accent);background:#14532d;color:#fff;}
+  @media (prefers-color-scheme: light){ .diff.on{background:#dcfce7;color:#14532d;} }
+  .startbtn{width:100%;border:none;border-radius:12px;background:var(--accent);color:#052e12;font-size:18px;font-weight:900;padding:13px;margin-top:6px;}
+  .skilllist{display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0;}
+  .skilllist div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;}
+  /* Energy + stamina */
+  .meters{display:flex;gap:8px;margin-top:10px;}
+  .meter{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 10px;}
+  .meter .lab{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;}
+  .bar{height:9px;border-radius:99px;background:rgba(127,148,190,.25);overflow:hidden;margin-top:5px;}
+  .bar i{display:block;height:100%;border-radius:99px;transition:width .15s;}
+  #energyFill{background:linear-gradient(90deg,#38bdf8,#818cf8);width:0%;}
+  #stamFill{background:linear-gradient(90deg,#4ade80,#22c55e);width:100%;}
+  /* Controls */
+  .controls{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:10px;}
+  .joyzone{width:132px;height:132px;flex:none;position:relative;}
+  .joybase{position:absolute;inset:0;border-radius:50%;background:var(--panel);border:1px solid var(--line);opacity:.92;}
+  .joyknob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:var(--panel2);border:2px solid var(--line);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--muted);pointer-events:none;}
+  .actions{display:flex;flex-direction:column;gap:8px;align-items:flex-end;}
+  .skillrow{display:flex;gap:8px;}
+  .skbtn{position:relative;width:64px;height:58px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden;padding:2px;}
+  .skbtn .ic{font-size:20px;line-height:1;}
+  .skbtn .nm{font-size:11px;font-weight:800;}
+  .skbtn .cd{position:absolute;inset:auto 0 0 0;height:0%;background:rgba(10,16,30,.62);pointer-events:none;}
+  .skbtn .cost{font-size:9.5px;color:var(--accent2);}
+  .skbtn.ready{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2),0 0 14px rgba(56,189,248,.35);}
+  .skbtn.noen{opacity:.55;}
+  .mainrow{display:flex;gap:8px;align-items:flex-end;}
+  .abtn{border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 4px 12px rgba(0,0,0,.25);}
+  .abtn:active{transform:scale(.94);}
+  .abtn small{font-size:9.5px;font-weight:700;color:var(--muted);}
+  .b-pass{width:64px;height:64px;font-size:15px;border-color:#38bdf8;}
+  .b-tackle{width:64px;height:64px;font-size:15px;border-color:#f59e0b;}
+  .b-sprint{width:58px;height:58px;font-size:13px;}
+  .b-shoot{width:78px;height:78px;font-size:18px;background:#7f1d1d;border-color:#ef4444;color:#fff;}
+  .b-shoot small{color:#fecaca;}
+  .hint{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.7;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;}
+  .stats{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .stat{flex:1;min-width:86px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center;}
+  .stat .v{font-size:19px;font-weight:900;}
+  .stat .k{font-size:11px;color:var(--muted);margin-top:1px;}
+  .msg{min-height:20px;text-align:center;font-size:13.5px;font-weight:700;color:var(--gold);margin-top:8px;}
+  @media (max-width:560px){
+    .score{font-size:21px;min-width:70px;padding:2px 8px;}
+    .team{font-size:13px;}
+    .controls{gap:6px;}
+    .joyzone{width:100px;height:100px;}
+    .joyknob{width:46px;height:46px;}
+    .actions{min-width:0;flex:1;align-items:flex-end;}
+    .skillrow{gap:5px;}
+    .skbtn{width:52px;height:52px;}
+    .skbtn .ic{font-size:17px;} .skbtn .nm{font-size:10px;} .skbtn .cost{font-size:8.5px;}
+    .mainrow{gap:5px;}
+    .b-pass,.b-tackle{width:52px;height:52px;font-size:13px;}
+    .b-sprint{width:48px;height:48px;font-size:12px;}
+    .b-shoot{width:62px;height:62px;font-size:15px;}
+    .banner .big{font-size:38px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="board">
+    <div class="team"><span class="dot b"></span>蓝焰队</div>
+    <div class="score" id="score">0 : 0</div>
+    <div class="team">红魔队<span class="dot r"></span></div>
+    <div class="clock"><div class="t" id="clock">00:00</div><div class="h" id="halfLab">全场 3 分钟</div></div>
+    <button class="iconbtn" id="pauseBtn" aria-label="暂停">⏸</button>
+    <button class="iconbtn" id="restartBtn" aria-label="重新开赛">↻</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="1050" height="680"></canvas>
+    <div class="banner" id="banner"><div class="big" id="bannerBig">GOAL!</div><div class="sub" id="bannerSub"></div></div>
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <h1>⚽ 11 人技能足球</h1>
+        <p>标准 <b>11 打 11</b> 全场对战，4-3-3 阵型。你操控带 <b>▼ 标记</b>的球员（攻防自动切换到最合适的人），带球、传球、射门、铲断，再用 <b>3 个专属技能</b>打穿防线。</p>
+        <div class="skilllist">
+          <div>⚡ <b>疾风冲刺</b>（耗能 25）— 3 秒内速度大幅提升，边路超车神器</div>
+          <div>🌀 <b>马赛回旋</b>（耗能 35）— 原地回旋过人，向前突进一小段，期间不会被抢断</div>
+          <div>🔥 <b>爆裂射门</b>（耗能 45）— 下一脚射门球速翻倍、带火焰轨迹，门将极难扑出（需持球）</div>
+        </div>
+        <p>带球、传球、过人都能攒<b>技能能量</b>。能量够时技能按钮会发光。</p>
+        <div class="diffrow">
+          <button class="diff" data-d="0">简单</button>
+          <button class="diff on" data-d="1">普通</button>
+          <button class="diff" data-d="2">困难</button>
+        </div>
+        <button class="startbtn" id="startBtn">开始比赛</button>
+        <p style="text-align:center">手机：左摇杆走位，右按钮传球 / 射门 / 铲断 / 冲刺<br>电脑：WASD 或方向键移动，J 传球 · K 射门 · L 铲断 · Shift 冲刺 · 1/2/3 放技能</p>
+      </div>
+    </div>
+    <div class="overlay hide" id="endOverlay">
+      <div class="card" style="text-align:center">
+        <h1 id="endTitle">比赛结束</h1>
+        <p id="endScore" style="font-size:30px;font-weight:900;color:var(--txt)"></p>
+        <p id="endStats"></p>
+        <button class="startbtn" id="againBtn">再来一场</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="msg" id="msg">选择难度，点「开始比赛」开球！</div>
+
+  <div class="meters">
+    <div class="meter"><div class="lab"><span>⚡ 技能能量</span><span id="energyNum">0 / 100</span></div><div class="bar"><i id="energyFill"></i></div></div>
+    <div class="meter"><div class="lab"><span>🏃 体力（冲刺消耗）</span><span id="stamNum">100%</span></div><div class="bar"><i id="stamFill"></i></div></div>
+  </div>
+
+  <div class="controls">
+    <div class="joyzone" id="joyzone"><div class="joybase"></div><div class="joyknob" id="joyknob">✥</div></div>
+    <div class="actions">
+      <div class="skillrow">
+        <button class="skbtn noen" id="sk1"><span class="ic">⚡</span><span class="nm">疾风冲刺</span><span class="cost">能量25</span><span class="cd"></span></button>
+        <button class="skbtn noen" id="sk2"><span class="ic">🌀</span><span class="nm">马赛回旋</span><span class="cost">能量35</span><span class="cd"></span></button>
+        <button class="skbtn noen" id="sk3"><span class="ic">🔥</span><span class="nm">爆裂射门</span><span class="cost">能量45</span><span class="cd"></span></button>
+      </div>
+      <div class="mainrow">
+        <button class="abtn b-sprint" id="btnSprint">冲刺<small>按住</small></button>
+        <button class="abtn b-tackle" id="btnTackle">铲断<small>抢球</small></button>
+        <button class="abtn b-pass" id="btnPass">传球<small>PASS</small></button>
+        <button class="abtn b-shoot" id="btnShoot">射门<small>SHOOT</small></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="v" id="stShots">0 - 0</div><div class="k">射门（我-敌）</div></div>
+    <div class="stat"><div class="v" id="stPoss">50%</div><div class="k">控球率</div></div>
+    <div class="stat"><div class="v" id="stPass">0</div><div class="k">我的传球</div></div>
+    <div class="stat"><div class="v" id="stSkill">0</div><div class="k">技能释放</div></div>
+  </div>
+
+  <div class="hint">玩法：带 ▼ 的是你操控的球员。持球时往右攻红魔队球门；无球时自动切换到离球最近的队友去逼抢。靠近对方持球人按「铲断」抢球，抢断有短暂冷却，别乱铲。射门距离越近越准，太远容易打偏——先用技能或传球推进到禁区附近再起脚。</div>
+</div>
+
+<script>
+"use strict";
+/* ============ 基础 ============ */
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var W = 1050, H = 680;
+var GOAL_W = 150; // 球门宽度(y方向)
+var GOAL_CY = H/2;
+var MATCH_LEN = 180; // 秒
+var $ = function(id){ return document.getElementById(id); };
+
+var DIFFS = [
+  {name:'简单', aiSpeed:.82, aiShoot:.35, aiAggro:.6, gk:.45},
+  {name:'普通', aiSpeed:.95, aiShoot:.55, aiAggro:.85, gk:.62},
+  {name:'困难', aiSpeed:1.08, aiShoot:.75, aiAggro:1.1, gk:.8}
+];
+var diff = DIFFS[1];
+
+/* 阵型 4-3-3, x:0左 1右, y:0上 1下 —— 蓝队向右攻 */
+var FORM = [
+  {r:'GK', x:.04, y:.50, n:1},
+  {r:'DF', x:.20, y:.16, n:2},{r:'DF', x:.16, y:.38, n:4},{r:'DF', x:.16, y:.62, n:5},{r:'DF', x:.20, y:.84, n:3},
+  {r:'MF', x:.38, y:.28, n:8},{r:'MF', x:.34, y:.50, n:6},{r:'MF', x:.38, y:.72, n:10},
+  {r:'FW', x:.58, y:.20, n:7},{r:'FW', x:.62, y:.50, n:9},{r:'FW', x:.58, y:.80, n:11}
+];
+
+var players = [], ball = null, ctrl = null;
+var state = 'menu'; // menu / play / pause / goal / end
+var scoreB = 0, scoreR = 0, timeLeft = MATCH_LEN, lastTs = 0;
+var energy = 30, stamina = 100, sprinting = false;
+var skillFX = { dashUntil:0, spinUntil:0, spinFrom:0, powerShot:false };
+var cd = { dash:0, spin:0, power:0, tackle:0 };
+var stats = { shotsB:0, shotsR:0, possB:0, possR:0, passes:0, skills:0 };
+var kickoffTeam = 0; // 0蓝 1红
+var goalTimer = 0, shake = 0;
+var keys = {}, joy = {x:0,y:0,active:false,id:null};
+var particles = [];
+
+function mkPlayers(){
+  players = [];
+  for(var t=0;t<2;t++){
+    for(var i=0;i<11;i++){
+      var f = FORM[i];
+      var hx = t===0 ? f.x*W : W - f.x*W;
+      var hy = f.y*H;
+      players.push({
+        team:t, idx:i, role:f.r, num:f.n,
+        x:hx, y:hy, hx:hx, hy:hy, vx:0, vy:0,
+        face: t===0?1:-1, stun:0, kickCd:0,
+        speed: f.r==='GK'?3.4 : f.r==='FW'?4.35 : f.r==='MF'?4.15 : 3.95,
+        hasBall:false
+      });
+    }
+  }
+}
+function resetBall(toTeam){
+  ball = {x:W/2, y:H/2, vx:0, vy:0, owner:null, free:0, powerShot:false, trail:[]};
+  // 开球:给指定队中锋
+  var c = players[toTeam*11 + 9];
+  giveBall(c);
+}
+function giveBall(p){
+  if(ball.owner) ball.owner.hasBall = false;
+  ball.owner = p; p.hasBall = true; ball.vx = 0; ball.vy = 0; ball.powerShot = false;
+  if(p.team===0) ctrl = p;
+}
+function looseBall(x,y,vx,vy,power){
+  if(ball.owner) ball.owner.hasBall = false;
+  ball.owner = null; ball.x = x; ball.y = y; ball.vx = vx; ball.vy = vy; ball.free = .25; ball.powerShot = !!power;
+}
+function resetPositions(){
+  for(var i=0;i<players.length;i++){ var p = players[i]; p.x = p.hx; p.y = p.hy; p.vx=0; p.vy=0; p.stun=0; p.hasBall=false; }
+}
+
+/* ============ 音效(简单合成) ============ */
+var AC = null;
+function beep(f, d, type, vol){
+  try{
+    if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended') AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type||'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(vol||.12, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + (d||.15));
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + (d||.15));
+  }catch(e){}
+}
+function whistle(n){ for(var i=0;i<(n||1);i++) setTimeout(function(){ beep(2200,.18,'square',.05); }, i*220); }
+
+/* ============ 输入 ============ */
+var joyzone = $('joyzone'), knob = $('joyknob');
+function joyPos(e){
+  var r = joyzone.getBoundingClientRect();
+  var cx = r.left + r.width/2, cy = r.top + r.height/2;
+  var dx = e.clientX - cx, dy = e.clientY - cy;
+  var max = r.width/2 - 6, d = Math.hypot(dx,dy);
+  if(d > max){ dx = dx/d*max; dy = dy/d*max; }
+  knob.style.transform = 'translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';
+  joy.x = dx/max; joy.y = dy/max;
+  if(Math.hypot(joy.x,joy.y) < .18){ joy.x = 0; joy.y = 0; }
+}
+joyzone.addEventListener('pointerdown', function(e){ joy.active = true; joy.id = e.pointerId; joyzone.setPointerCapture(e.pointerId); joyPos(e); });
+joyzone.addEventListener('pointermove', function(e){ if(joy.active && e.pointerId===joy.id) joyPos(e); });
+function joyEnd(e){ if(e.pointerId===joy.id){ joy.active=false; joy.x=0; joy.y=0; knob.style.transform='translate(-50%,-50%)'; } }
+joyzone.addEventListener('pointerup', joyEnd); joyzone.addEventListener('pointercancel', joyEnd);
+
+function bindHold(id, down, up){
+  var el = $(id);
+  el.addEventListener('pointerdown', function(e){ e.preventDefault(); down(); });
+  if(up){ el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up); }
+}
+bindHold('btnPass', doPass);
+bindHold('btnShoot', doShoot);
+bindHold('btnTackle', doTackle);
+bindHold('btnSprint', function(){ sprinting = true; }, function(){ sprinting = false; });
+bindHold('sk1', function(){ useSkill(1); });
+bindHold('sk2', function(){ useSkill(2); });
+bindHold('sk3', function(){ useSkill(3); });
+
+window.addEventListener('keydown', function(e){
+  var k = e.key.toLowerCase();
+  keys[k] = true;
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].indexOf(k)>=0) e.preventDefault();
+  if(state!=='play') return;
+  if(k==='j') doPass();
+  if(k==='k') doShoot();
+  if(k==='l') doTackle();
+  if(k==='1') useSkill(1);
+  if(k==='2') useSkill(2);
+  if(k==='3') useSkill(3);
+});
+window.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; });
+
+/* ============ 技能 ============ */
+function msg(t){ $('msg').textContent = t; }
+function useSkill(n){
+  if(state!=='play' || !ctrl) return;
+  var now = performance.now();
+  if(n===1){
+    if(cd.dash > 0 || energy < 25) { if(energy<25) msg('能量不足，带球/传球可以攒能量'); return; }
+    energy -= 25; cd.dash = 6; skillFX.dashUntil = now + 3000; stats.skills++;
+    beep(660,.12,'sawtooth',.06); msg('⚡ 疾风冲刺！3 秒极速');
+    spawnP(ctrl.x, ctrl.y, '#38bdf8', 10);
+  } else if(n===2){
+    if(cd.spin > 0 || energy < 35) { if(energy<35) msg('能量不足，带球/传球可以攒能量'); return; }
+    if(!ball.owner || ball.owner.team!==0){ msg('🌀 马赛回旋要在持球时使用'); return; }
+    energy -= 35; cd.spin = 7; skillFX.spinUntil = now + 900; stats.skills++;
+    // 向前突进
+    var dir = ctrl.face >= 0 ? 1 : -1;
+    ctrl.x += dir * 46; ctrl.y += (joy.y||0) * 20;
+    ctrl.x = clamp(ctrl.x, 16, W-16); ctrl.y = clamp(ctrl.y, 16, H-16);
+    beep(880,.15,'sine',.08); setTimeout(function(){ beep(1180,.15,'sine',.08); }, 90);
+    msg('🌀 马赛回旋！过人无敌中');
+    spawnP(ctrl.x, ctrl.y, '#a78bfa', 14);
+  } else if(n===3){
+    if(cd.power > 0 || energy < 45) { if(energy<45) msg('能量不足，带球/传球可以攒能量'); return; }
+    if(!ball.owner || ball.owner.team!==0){ msg('🔥 爆裂射门要在持球时使用'); return; }
+    energy -= 45; cd.power = 10; skillFX.powerShot = true; stats.skills++;
+    beep(196,.3,'sawtooth',.1); msg('🔥 爆裂射门已蓄力——按「射门」轰出去！');
+  }
+  updateHUD();
+}
+function spawnP(x,y,color,n){
+  for(var i=0;i<n;i++){ var a = Math.random()*Math.PI*2, s = 1+Math.random()*2.4;
+    particles.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:26,color:color}); }
+}
+
+/* ============ 动作 ============ */
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+function inputVec(){
+  var x = joy.x, y = joy.y;
+  if(keys['a']||keys['arrowleft']) x -= 1;
+  if(keys['d']||keys['arrowright']) x += 1;
+  if(keys['w']||keys['arrowup']) y -= 1;
+  if(keys['s']||keys['arrowdown']) y += 1;
+  var d = Math.hypot(x,y);
+  if(d > 1){ x/=d; y/=d; }
+  return {x:x, y:y};
+}
+function doPass(){
+  if(state!=='play' || !ball.owner || ball.owner.team!==0 || !ctrl) return;
+  var iv = inputVec();
+  var dirx = iv.x || ctrl.face, diry = iv.y;
+  var best = null, bestScore = -1e9;
+  for(var i=0;i<11;i++){
+    var p = players[i]; if(p===ball.owner || p.role==='GK') continue;
+    var dx = p.x - ball.owner.x, dy = p.y - ball.owner.y, d = Math.hypot(dx,dy);
+    if(d < 30) continue;
+    var dd = Math.hypot(dirx,diry) || 1;
+    var cos = (dx*dirx + dy*diry) / (d*dd);
+    var sc = cos*100 - d*.12 + (p.x - ball.owner.x)*.06; // 偏向身前+向前
+    if(sc > bestScore){ bestScore = sc; best = p; }
+  }
+  if(!best) return;
+  var from = ball.owner;
+  var d2 = dist(from, best);
+  var sp = clamp(d2*2.6, 7, 15);
+  var lead = .22;
+  looseBall(from.x, from.y, (best.x + best.vx*lead - from.x)/d2*sp, (best.y + best.vy*lead - from.y)/d2*sp, false);
+  ball.target = best;
+  stats.passes++; energy = clamp(energy + 6, 0, 100);
+  beep(520,.07,'sine',.07);
+  updateHUD();
+}
+function doShoot(){
+  if(state!=='play' || !ball.owner || ball.owner.team!==0 || !ctrl) return;
+  shootAt(ctrl, W + 20, GOAL_CY, skillFX.powerShot);
+  skillFX.powerShot = false;
+}
+function shootAt(p, gx, gy, power){
+  var dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx,dy);
+  var isPlayer = p.team===0;
+  var err = power ? .015 : clamp((d - 180)/2600, .01, .11) * (isPlayer?1: (1.4 - diff.aiShoot));
+  var ang = Math.atan2(dy,dx) + (Math.random()*2-1)*err*3;
+  var sp = power ? 21 : clamp(10 + d/38, 11, 16.5);
+  looseBall(p.x, p.y, Math.cos(ang)*sp, Math.sin(ang)*sp, power);
+  ball.shotBy = p.team; ball.target = null;
+  if(isPlayer) stats.shotsB++; else stats.shotsR++;
+  beep(power?160:300, power?.3:.12, 'sawtooth', .09);
+  if(power) spawnP(p.x, p.y, '#f97316', 16);
+  updateHUD();
+}
+function doTackle(){
+  if(state!=='play' || !ctrl || cd.tackle > 0) return;
+  if(ball.owner && ball.owner.team===0) return; // 自己队持球不铲
+  cd.tackle = .8;
+  var target = ball.owner;
+  if(target && dist(ctrl, target) < 46 && performance.now() > skillFX.spinUntil){
+    if(Math.random() < .78){
+      giveBall(ctrl); energy = clamp(energy + 8, 0, 100);
+      target.stun = .5; beep(240,.1,'square',.08); msg('抢断成功！');
+      spawnP(ctrl.x, ctrl.y, '#facc15', 8);
+    } else {
+      ctrl.stun = .55; msg('铲断被躲开了！');
+    }
+  } else if(!target && dist(ctrl, ball) < 40){
+    giveBall(ctrl);
+  } else {
+    // 滑铲动作:向前小冲
+    ctrl.x += ctrl.face * 14; ctrl.x = clamp(ctrl.x, 14, W-14);
+  }
+  updateHUD();
+}
+
+/* ============ AI ============ */
+function moveToward(p, tx, ty, mult){
+  var dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx,dy);
+  if(d < 4) return;
+  var sp = p.speed * (mult||1);
+  p.vx = dx/d*sp; p.vy = dy/d*sp;
+  if(Math.abs(dx) > 2) p.face = dx > 0 ? 1 : -1;
+}
+function aiPlayer(p, dt){
+  var myGoalX = p.team===0 ? 0 : W;
+  var atkGoalX = p.team===0 ? W : 0;
+  var owner = ball.owner;
+  /* 门将 */
+  if(p.role==='GK'){
+    var gx = p.team===0 ? 34 : W-34;
+    var ty = clamp(ball.y, GOAL_CY - GOAL_W/2 + 12, GOAL_CY + GOAL_W/2 - 12);
+    if(owner === p){
+      // 门将开球:长传给中场
+      p.kickCd -= dt;
+      if(p.kickCd <= 0){
+        var mates = players.filter(function(q){ return q.team===p.team && (q.role==='MF'||q.role==='FW'); });
+        var t = mates[Math.floor(Math.random()*mates.length)];
+        var d = dist(p,t), sp = clamp(d*2.4, 8, 15);
+        looseBall(p.x, p.y, (t.x-p.x)/d*sp, (t.y-p.y)/d*sp, false);
+        ball.target = t; p.kickCd = 1;
+      }
+      return;
+    }
+    moveToward(p, gx, ty, .9);
+    // 扑救在球更新里处理
+    return;
+  }
+  if(owner === p){
+    /* 持球 AI:带向对方球门,近了射门,被围传球 */
+    var gd = Math.abs(atkGoalX - p.x);
+    var press = nearestOpp(p, 70);
+    if(gd < 235 && Math.random() < .05 + diff.aiShoot*.05){
+      shootAt(p, atkGoalX + (p.team===0?20:-20), GOAL_CY + (Math.random()*70-35), false);
+      return;
+    }
+    if(press && Math.random() < .06){
+      var mates2 = players.filter(function(q){ return q.team===p.team && q!==p && q.role!=='GK'; });
+      var t2 = mates2[Math.floor(Math.random()*mates2.length)];
+      var d2 = dist(p,t2), sp2 = clamp(d2*2.6, 7, 15);
+      looseBall(p.x, p.y, (t2.x-p.x)/d2*sp2, (t2.y-p.y)/d2*sp2, false);
+      ball.target = t2; return;
+    }
+    var wob = Math.sin(performance.now()/480 + p.idx*2) * 60;
+    moveToward(p, atkGoalX, GOAL_CY + wob*.4, diff.aiSpeed * (press?1.08:.94));
+    return;
+  }
+  if(owner && owner.team === p.team){
+    /* 无球队友:保持阵型,略向前压 */
+    var push = p.team===0 ? 36 : -36;
+    moveToward(p, p.hx + push, p.hy + Math.sin(performance.now()/900 + p.idx)*10, .55);
+    return;
+  }
+  if(owner && owner.team !== p.team){
+    /* 防守:最近2人逼抢,其余回阵型 */
+    var mates = players.filter(function(q){ return q.team===p.team && q.role!=='GK'; });
+    mates.sort(function(a,b){ return dist(a,owner) - dist(b,owner); });
+    var rank = mates.indexOf(p);
+    if(rank <= 1){
+      moveToward(p, owner.x, owner.y, diff.aiSpeed * diff.aiAggro * (rank===0?1:.85));
+      if(dist(p, owner) < 26 && p.kickCd <= 0){
+        p.kickCd = .9;
+        if(Math.random() < .55){
+          var st = owner.team===0 ? skillFX.spinUntil : 0;
+          if(performance.now() > st){ giveBall(p); owner.stun = .4; if(owner.team===0) msg('球被抢断了！快回防'); }
+        }
+      }
+    } else {
+      var bx = (p.hx + myGoalX)/2 + (ball.x - p.hx)*.16;
+      moveToward(p, bx, p.hy + (ball.y - p.hy)*.2, .6);
+    }
+    return;
+  }
+  /* 无主球:最近的人去抢 */
+  var all = players.filter(function(q){ return q.team===p.team && q.role!=='GK'; });
+  all.sort(function(a,b){ return dist(a,ball) - dist(b,ball); });
+  if(all[0] === p || (ball.target && ball.target === p)) moveToward(p, ball.x, ball.y, diff.aiSpeed);
+  else moveToward(p, p.hx, p.hy, .5);
+}
+function nearestOpp(p, rad){
+  var best = null, bd = rad;
+  for(var i=0;i<players.length;i++){ var q = players[i]; if(q.team===p.team) continue; var d = dist(p,q); if(d<bd){ bd=d; best=q; } }
+  return best;
+}
+
+/* ============ 更新 ============ */
+function update(dt){
+  var now = performance.now();
+  for(var k in cd){ if(cd[k] > 0) cd[k] -= dt; }
+  timeLeft -= dt;
+  if(timeLeft <= 0){ timeLeft = 0; endMatch(); }
+  /* 选定操控球员 */
+  if(ball.owner && ball.owner.team === 0) ctrl = ball.owner;
+  else if(!ball.owner && ball.target && ball.target.team === 0) ctrl = ball.target;
+  else if(!ctrl || ctrl.team !== 0 || (ball.owner && ball.owner.team===1)){
+    var best = null, bd = 1e9;
+    for(var i=0;i<11;i++){ var p = players[i]; if(p.role==='GK') continue; var d = dist(p, ball); if(d<bd){ bd=d; best=p; } }
+    if(best) ctrl = best;
+  }
+  /* 能量缓慢回复 */
+  energy = clamp(energy + dt*1.6, 0, 100);
+
+  /* 玩家操控 */
+  var iv = inputVec();
+  var dashing = now < skillFX.dashUntil;
+  var wantSprint = (sprinting || keys['shift']) && stamina > 1 && (iv.x||iv.y);
+  if(wantSprint) stamina = clamp(stamina - dt*26, 0, 100); else stamina = clamp(stamina + dt*11, 0, 100);
+  if(ctrl && ctrl.stun <= 0){
+    var mult = (wantSprint ? 1.45 : 1) * (dashing ? 1.55 : 1);
+    if(iv.x || iv.y){
+      ctrl.vx = iv.x * ctrl.speed * mult; ctrl.vy = iv.y * ctrl.speed * mult;
+      if(Math.abs(iv.x) > .1) ctrl.face = iv.x > 0 ? 1 : -1;
+      if(ball.owner === ctrl) energy = clamp(energy + dt*2.2, 0, 100);
+    } else { ctrl.vx = 0; ctrl.vy = 0; }
+  }
+  /* 其他球员 AI */
+  for(var j=0;j<players.length;j++){
+    var pl = players[j];
+    if(pl.kickCd > 0) pl.kickCd -= dt;
+    if(pl.stun > 0){ pl.stun -= dt; pl.vx = 0; pl.vy = 0; }
+    else if(pl === ctrl && pl.team === 0){ /* 已处理 */ }
+    else aiPlayer(pl, dt);
+    pl.x = clamp(pl.x + pl.vx, 14, W-14);
+    pl.y = clamp(pl.y + pl.vy, 14, H-14);
+  }
+  /* 球 */
+  if(ball.owner){
+    var o = ball.owner;
+    var spin = (o.team===0 && now < skillFX.spinUntil);
+    ball.x = o.x + o.face * (spin ? 6 : 17);
+    ball.y = o.y + Math.sin(now/140) * (spin ? 0 : 2.5);
+    ball.trail.length = 0;
+  } else {
+    ball.x += ball.vx; ball.y += ball.vy;
+    ball.vx *= .985; ball.vy *= .985;
+    if(ball.free > 0) ball.free -= dt;
+    if(ball.powerShot){ ball.trail.push({x:ball.x,y:ball.y,life:14}); if(ball.trail.length>16) ball.trail.shift(); }
+    /* 接球 */
+    if(ball.free <= 0){
+      for(var m=0;m<players.length;m++){
+        var q = players[m];
+        if(q.stun > 0) continue;
+        if(dist(q, ball) < 21){
+          if(ball.target && q !== ball.target && q.team !== ball.target.team && Math.hypot(ball.vx,ball.vy) > 9) continue; // 高速传球不被半路截(同队目标优先)
+          /* 门将扑救 */
+          if(q.role === 'GK' && ball.shotBy !== undefined && ball.shotBy !== q.team){
+            var spd = Math.hypot(ball.vx, ball.vy);
+            var saveP = ball.powerShot ? diff.gk*.35 : diff.gk * clamp(1.25 - spd/22, .35, 1);
+            if(Math.random() < saveP){
+              looseBall(q.x, q.y, (q.team===0?1:-1)*7, (Math.random()*6-3), false);
+              ball.free = .5; ball.shotBy = undefined;
+              if(q.team===1) msg('射门被对方门将扑出！'); else msg('我方门将神扑！');
+              beep(180,.15,'square',.08); spawnP(q.x,q.y,'#facc15',10);
+              break;
+            }
+          }
+          giveBall(q); ball.shotBy = undefined; ball.target = null;
+          if(q.team === 0) energy = clamp(energy + 3, 0, 100);
+          break;
+        }
+      }
+    }
+    /* 边线反弹(街机式,保证节奏) */
+    if(ball.y < 12){ ball.y = 12; ball.vy = Math.abs(ball.vy)*.7; }
+    if(ball.y > H-12){ ball.y = H-12; ball.vy = -Math.abs(ball.vy)*.7; }
+    /* 进球 / 出底线 */
+    var inGoal = ball.y > GOAL_CY - GOAL_W/2 && ball.y < GOAL_CY + GOAL_W/2;
+    if(ball.x < -6){
+      if(inGoal) onGoal(1); else goalKick(1);
+    } else if(ball.x > W + 6){
+      if(inGoal) onGoal(0); else goalKick(0);
+    }
+  }
+  /* 控球统计 */
+  if(ball.owner){ if(ball.owner.team===0) stats.possB += dt; else stats.possR += dt; }
+  /* 粒子 */
+  for(var n2 = particles.length-1; n2 >= 0; n2--){ var pt = particles[n2]; pt.x += pt.vx; pt.y += pt.vy; pt.life--; if(pt.life<=0) particles.splice(n2,1); }
+  for(var t2 = ball.trail.length-1; t2 >= 0; t2--){ ball.trail[t2].life--; if(ball.trail[t2].life<=0) ball.trail.splice(t2,1); }
+  if(shake > 0) shake -= dt*2;
+  updateHUD();
+}
+function goalKick(concededTeam){
+  // 球出底线:给防守方门将
+  var gk = players[concededTeam*11 + 0];
+  resetPositionsLight();
+  giveBall(gk); gk.kickCd = .8;
+  msg(concededTeam===0 ? '球出底线，我方门球' : '球出底线，对方门球');
+}
+function resetPositionsLight(){
+  for(var i=0;i<players.length;i++){ var p = players[i]; p.x = p.hx + (Math.random()*20-10); p.y = p.hy + (Math.random()*20-10); p.hasBall = false; }
+}
+function onGoal(team){
+  if(state !== 'play') return;
+  state = 'goal'; goalTimer = 2.4;
+  if(team === 0){ scoreB++; kickoffTeam = 1; } else { scoreR++; kickoffTeam = 0; }
+  shake = 1;
+  whistle(2); beep(523,.2,'sine',.1); setTimeout(function(){ beep(659,.2,'sine',.1); },120); setTimeout(function(){ beep(784,.35,'sine',.12); },240);
+  $('bannerBig').textContent = team===0 ? '⚽ GOAL!' : '对方进球';
+  $('bannerBig').style.color = team===0 ? '#4ade80' : '#f87171';
+  $('bannerSub').textContent = team===0 ? '蓝焰队破门得分！' : '红魔队得分，稳住防线再追回来';
+  $('banner').classList.add('show');
+  spawnP(ball.x, clamp(ball.y,20,H-20), team===0?'#4ade80':'#f87171', 30);
+  updateHUD();
+}
+function afterGoal(){
+  $('banner').classList.remove('show');
+  resetPositions();
+  resetBall(kickoffTeam);
+  state = 'play';
+  msg(kickoffTeam===0 ? '重新开球——球权在我方' : '重新开球——对方持球，注意逼抢');
+}
+function endMatch(){
+  state = 'end'; whistle(3);
+  $('endTitle').textContent = scoreB > scoreR ? '🏆 胜利！' : (scoreB < scoreR ? '惜败，再接再厉' : '🤝 平局');
+  $('endScore').textContent = '蓝焰队 ' + scoreB + ' : ' + scoreR + ' 红魔队';
+  var tot = stats.possB + stats.possR || 1;
+  $('endStats').textContent = '射门 ' + stats.shotsB + ' - ' + stats.shotsR + ' · 控球率 ' + Math.round(stats.possB/tot*100) + '% · 传球 ' + stats.passes + ' 次 · 技能释放 ' + stats.skills + ' 次';
+  $('endOverlay').classList.remove('hide');
+}
+
+/* ============ 绘制 ============ */
+function draw(){
+  ctx.save();
+  if(shake > 0) ctx.translate((Math.random()*2-1)*shake*7, (Math.random()*2-1)*shake*7);
+  /* 草坪条纹 */
+  for(var s=0;s<12;s++){ ctx.fillStyle = s%2 ? '#15803d' : '#16a34a'; ctx.fillRect(s*W/12, 0, W/12+1, H); }
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
+  ctx.strokeRect(36, 36, W-72, H-72);
+  ctx.beginPath(); ctx.moveTo(W/2, 36); ctx.lineTo(W/2, H-36); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2, H/2, 78, 0, Math.PI*2); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W/2, H/2, 4, 0, Math.PI*2); ctx.fill();
+  /* 禁区 */
+  ctx.strokeRect(36, H/2-150, 120, 300); ctx.strokeRect(W-156, H/2-150, 120, 300);
+  ctx.strokeRect(36, H/2-84, 48, 168); ctx.strokeRect(W-84, H/2-84, 48, 168);
+  /* 球门 */
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(14, GOAL_CY-GOAL_W/2, 22, 6); ctx.fillRect(14, GOAL_CY+GOAL_W/2-6, 22, 6); ctx.fillRect(14, GOAL_CY-GOAL_W/2, 6, GOAL_W);
+  ctx.fillRect(W-36, GOAL_CY-GOAL_W/2, 22, 6); ctx.fillRect(W-36, GOAL_CY+GOAL_W/2-6, 22, 6); ctx.fillRect(W-20, GOAL_CY-GOAL_W/2, 6, GOAL_W);
+  /* 爆裂射门轨迹 */
+  for(var i=0;i<ball.trail.length;i++){ var tr = ball.trail[i]; ctx.fillStyle = 'rgba(249,115,22,'+(tr.life/16)+')'; ctx.beginPath(); ctx.arc(tr.x, tr.y, 9*(tr.life/16)+2, 0, Math.PI*2); ctx.fill(); }
+  /* 球员 */
+  var now = performance.now();
+  for(var j=0;j<players.length;j++) drawPlayer(players[j], now);
+  /* 球 */
+  if(!ball.owner){
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(ball.x, ball.y+7, 8, 3.4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = ball.powerShot ? '#fdba74' : '#fff';
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, 8, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.arc(ball.x-2.5, ball.y-2, 2, 0, Math.PI*2); ctx.fill();
+  }
+  /* 粒子 */
+  for(var k=0;k<particles.length;k++){ var pt = particles[k]; ctx.globalAlpha = Math.max(pt.life/26,0); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI*2); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+function drawPlayer(p, now){
+  var isCtrl = (p === ctrl && state !== 'menu');
+  var spinning = p.team===0 && p.hasBall && now < skillFX.spinUntil;
+  var dashing = p.team===0 && isCtrl && now < skillFX.dashUntil;
+  /* 影子 */
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(p.x, p.y+11, 12, 4.4, 0, 0, Math.PI*2); ctx.fill();
+  /* 操控标记 */
+  if(isCtrl){
+    ctx.fillStyle = '#facc15';
+    var bob = Math.sin(now/220)*3;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y-30+bob); ctx.lineTo(p.x-7, p.y-40+bob); ctx.lineTo(p.x+7, p.y-40+bob); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(250,204,21,.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 17 + Math.sin(now/300)*1.6, 0, Math.PI*2); ctx.stroke();
+  }
+  if(dashing){ ctx.strokeStyle = 'rgba(56,189,248,.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, Math.PI*2); ctx.stroke(); }
+  if(spinning){
+    ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 3;
+    var a0 = now/60;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 21, a0, a0 + 4.4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 21, a0 + Math.PI, a0 + Math.PI + 4.4); ctx.stroke();
+  }
+  if(skillFX.powerShot && p.hasBall && p.team===0){
+    ctx.strokeStyle = 'rgba(249,115,22,.9)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 19 + Math.sin(now/90)*2.4, 0, Math.PI*2); ctx.stroke();
+  }
+  /* 身体 */
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  if(spinning) ctx.rotate(now/70);
+  ctx.fillStyle = p.team===0 ? '#2563eb' : '#dc2626';
+  ctx.strokeStyle = p.role==='GK' ? '#f59e0b' : 'rgba(255,255,255,.9)';
+  ctx.lineWidth = p.role==='GK' ? 3 : 1.6;
+  ctx.beginPath(); ctx.arc(0, 0, 12.5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '900 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(p.num, 0, .5);
+  ctx.restore();
+  if(p.stun > 0){ ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('💫', p.x, p.y - 20); }
+  /* 持球小球 */
+  if(p.hasBall){
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, 7, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+}
+
+/* ============ HUD ============ */
+function fmtClock(){
+  var el = MATCH_LEN - timeLeft;
+  var mm = Math.floor(el / MATCH_LEN * 90);
+  var ss = Math.floor((el / MATCH_LEN * 90 - mm) * 60);
+  return (mm<10?'0':'') + mm + ':' + (ss<10?'0':'') + ss;
+}
+function updateHUD(){
+  $('score').textContent = scoreB + ' : ' + scoreR;
+  $('clock').textContent = fmtClock();
+  $('energyFill').style.width = energy + '%';
+  $('energyNum').textContent = Math.floor(energy) + ' / 100';
+  $('stamFill').style.width = stamina + '%';
+  $('stamNum').textContent = Math.floor(stamina) + '%';
+  $('stShots').textContent = stats.shotsB + ' - ' + stats.shotsR;
+  var tot = stats.possB + stats.possR;
+  $('stPoss').textContent = tot > 0 ? Math.round(stats.possB/tot*100) + '%' : '50%';
+  $('stPass').textContent = stats.passes;
+  $('stSkill').textContent = stats.skills;
+  skillBtn($('sk1'), cd.dash, 6, energy >= 25);
+  skillBtn($('sk2'), cd.spin, 7, energy >= 35);
+  skillBtn($('sk3'), cd.power, 10, energy >= 45);
+}
+function skillBtn(el, cdLeft, cdMax, enough){
+  var cover = el.querySelector('.cd');
+  cover.style.height = cdLeft > 0 ? (cdLeft/cdMax*100) + '%' : '0%';
+  el.classList.toggle('ready', cdLeft <= 0 && enough);
+  el.classList.toggle('noen', !enough);
+}
+
+/* ============ 流程 ============ */
+function startMatch(){
+  mkPlayers(); resetPositions();
+  scoreB = 0; scoreR = 0; timeLeft = MATCH_LEN;
+  energy = 30; stamina = 100; sprinting = false;
+  skillFX = { dashUntil:0, spinUntil:0, powerShot:false };
+  cd = { dash:0, spin:0, power:0, tackle:0 };
+  stats = { shotsB:0, shotsR:0, possB:0, possR:0, passes:0, skills:0 };
+  particles = [];
+  kickoffTeam = 0;
+  resetBall(0); ctrl = ball.owner;
+  state = 'play';
+  $('startOverlay').classList.add('hide');
+  $('endOverlay').classList.add('hide');
+  $('banner').classList.remove('show');
+  whistle(1); msg('开球！带 ▼ 的是你的球员，向右进攻 →');
+  updateHUD();
+}
+var diffBtns = document.querySelectorAll('.diff');
+diffBtns.forEach(function(b){
+  b.addEventListener('click', function(){
+    diffBtns.forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on'); diff = DIFFS[+b.getAttribute('data-d')];
+    beep(700,.06,'sine',.05);
+  });
+});
+$('startBtn').addEventListener('click', startMatch);
+$('againBtn').addEventListener('click', startMatch);
+$('restartBtn').addEventListener('click', function(){ if(state!=='menu') startMatch(); });
+$('pauseBtn').addEventListener('click', function(){
+  if(state === 'play'){ state = 'pause'; $('pauseBtn').textContent = '▶'; msg('已暂停'); }
+  else if(state === 'pause'){ state = 'play'; $('pauseBtn').textContent = '⏸'; msg('继续比赛'); }
+});
+
+/* 初始画面 */
+mkPlayers(); resetPositions(); resetBall(0); ctrl = ball.owner; updateHUD();
+
+function loop(ts){
+  requestAnimationFrame(loop);
+  var dt = Math.min((ts - lastTs)/1000 || 0, .05); lastTs = ts;
+  if(state === 'play') update(dt);
+  else if(state === 'goal'){ goalTimer -= dt; draw(); if(goalTimer <= 0) afterGoal(); return; }
+  else if(state === 'pause' || state === 'menu' || state === 'end'){ draw(); return; }
+  draw();
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
