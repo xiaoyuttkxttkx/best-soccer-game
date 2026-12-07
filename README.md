@@ -1,5 +1,11 @@
 # Best Soccer Game
 
+[![make.fun](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
+[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/xiaoyuttkxttkx/best-soccer-game/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
+[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/xiaoyuttkxttkx/best-soccer-game/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
+
+Entry for the [Make the best soccer game bounty on make.fun](https://make.fun/bounty/best-soccer-game-20261207-1600).
+
 A complete 11v11 soccer game that plays offline in a desktop browser from its
 own static files. Two teams (Blue Flames vs Red Devils) play a 3-minute match
 on a full pitch with a scoreboard and a clock, and the match can end in a win,
